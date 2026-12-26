@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=overlays-content">
+<title>ルービックキューブ スクランブラー</title>
+<meta name="claude:search" content="3x3ルービックキューブのスクランブル(混ぜ手順)を10件ずつ生成するツール。各スクランブルを適用した状態を3Dキューブで表示し、ドラッグで回転できる。スピードキューブの練習用スクランブラー、cstimer風。">
+<style>
+:root{--rh:150px;--k:.45;--bg:#f4f5f7;--card:#fff;--text:#1d2129;--sub:#6b7280;--line:#e2e5ea;--accent:#2563eb;--accent-t:#fff;--rh:150px;--k:.45;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161a;--card:#1f2227;--text:#e8eaee;--sub:#9aa1ad;--line:#30343b;--accent:#4f8cff;--accent-t:#fff}}
+:root[data-theme="dark"]{--bg:#14161a;--card:#1f2227;--text:#e8eaee;--sub:#9aa1ad;--line:#30343b;--accent:#4f8cff;--accent-t:#fff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{-webkit-tap-highlight-color:transparent;overflow-anchor:none;margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:640px;margin:0 auto;padding:0 8px 16px;box-sizing:border-box}
+.bar{display:flex;gap:6px;align-items:center;position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:6px 0;box-sizing:border-box;flex-wrap:nowrap}
+.bar{gap:5px}.bar button{padding:6px 6px;font-size:.75rem;white-space:nowrap;flex:none}
+#auto{width:2.4em;padding:6px 0;text-align:center}
+#uc{display:flex;align-items:center;gap:4px}#uc i{width:14px;height:14px;border-radius:3px;border:1px solid #111;display:inline-block}
+.pop{position:absolute;right:0;top:100%;margin-top:2px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;gap:8px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.pop[hidden]{display:none}
+.bar .pop button{width:32px;height:32px;padding:0;border-radius:50%;border:2px solid #111}
+.bar .pop button.sel{outline:3px solid var(--accent);outline-offset:1px}
+.sp{flex:1}.sec{display:flex;align-items:center;gap:3px;font-size:.75rem;color:var(--sub);white-space:nowrap;flex:none}
+.sec select{font:inherit;font-size:16px;padding:4px 2px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);text-align-last:right}
+h1{font-size:.95rem;margin:0;flex:1;line-height:1.2}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 10px;font-size:.8rem}
+button.pri{background:var(--accent);color:var(--accent-t);border-color:var(--accent);font-weight:600}
+.grid{display:grid;gap:6px}
+@media (prefers-color-scheme:dark){}
+@media (prefers-color-scheme:dark){}
+.card{content-visibility:auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0;display:flex;align-items:stretch;gap:0;height:var(--rh);box-sizing:border-box}
+.row{display:flex;align-items:center;gap:10px}
+.no{font-weight:700;color:var(--sub);font-size:.9rem;width:2.6em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;flex:none;border-right:1px solid var(--line)}
+.cp{position:absolute;right:4px;bottom:3px;margin:0;line-height:1;padding:3px 5px;border-radius:6px;min-width:0}.cp svg{width:12px;height:12px}
+.lv{color:var(--accent)} /* 計測中(Ready? や経過時間)の表示 */
+.card.rec{background-image:linear-gradient(rgba(59,130,246,.09),rgba(59,130,246,.09))} /* 結果のある行は、ごく薄い青 */
+.card.rec .no{color:var(--accent)} /* 結果のある行は、番号も青 */
+.rs{position:absolute;left:10px;right:32px;bottom:4px;white-space:nowrap;overflow:hidden;font-size:var(--rfs,9px);line-height:1.1;font-weight:600;color:var(--sub);font-variant-numeric:tabular-nums;pointer-events:none}
+.card.timing{outline:2px solid var(--accent);outline-offset:-2px}.card.armed{outline:2px dashed var(--accent);outline-offset:-2px}
+.scr{position:relative;flex:1;min-width:0;padding:6px 10px 22px 10px;display:flex;align-items:center;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:var(--fs,13px);font-weight:700;line-height:1.25}
+.scr b{font-weight:700}.scr i{font-style:normal;color:inherit}
+.scene{display:flex;overscroll-behavior:contain;-webkit-touch-callout:none;flex:none;width:var(--rh);border-right:1px solid var(--line);height:auto;perspective:600px;align-items:center;justify-content:center;user-select:none}
+#dir{width:2.2em;padding:6px 0;text-align:center;font-weight:700}
+.cube{position:relative;width:0;height:0;transform-style:preserve-3d}
+.st{position:absolute;width:34px;height:34px;left:-17px;top:-17px;box-sizing:border-box;border:2px solid #111;border-radius:5px;backface-visibility:hidden}
+</style>
+</head>
+<body>
+<main>
+<div class="bar"><div class="pop" id="pop" hidden></div><button id="auto" class="pri" aria-label="自動スクロールの開始・停止">▶</button><label class="sec"><select id="sec" aria-label="1件を進める秒数"></select>秒</label><button id="dir" aria-label="スクロールの向き">↓</button><span class="sp"></span><button id="uc" aria-label="U面の色"><i id="ucsw"></i>U</button><button id="gen">リセット</button></div>
+<div class="grid" id="list"></div><div id="more" style="height:1px"></div>
+</main>
+<script>
+const C={W:'#ffffff',Y:'#ffd500',G:'#009b48',B:'#0a4fd6',R:'#d6231e',O:'#ff7a00'};
+const SCH={W:'WYGBRO',Y:'YWGBOR',G:'GBYWRO',B:'BGWYRO',R:'ROGBYW',O:'ORGBWY'};
+const sch=k=>{const t=SCH[k],o={};'UDFBRL'.split('').forEach((f,i)=>o[f]=C[t[i]]);return o;};
+let COL=sch('W');
+const AX={U:[0,1,0],D:[0,-1,0],F:[0,0,1],B:[0,0,-1],R:[1,0,0],L:[-1,0,0]};
+const S=34;
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function solved(){const s=[];for(const f in AX){const n=AX[f];for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){const p=[x,y,z];if(dot(p,n)===1)s.push({p,n:n.slice(),c:COL[f]});}}return s;}
+function rot(v,a){const d=dot(v,a);const c=[a[1]*v[2]-a[2]*v[1],a[2]*v[0]-a[0]*v[2],a[0]*v[1]-a[1]*v[0]];return [a[0]*d-c[0],a[1]*d-c[1],a[2]*d-c[2]].map(Math.round);}
+function apply(s,mv){const a=AX[mv[0]];const t=mv.endsWith('2')?2:mv.endsWith("'")?3:1;
+  for(let i=0;i<t;i++)for(const k of s)if(dot(k.p,a)===1){k.p=rot(k.p,a);k.n=rot(k.n,a);}}
+function gen(len=15){const F='UDFBRL',axis=f=>'UD'.includes(f)?0:'FB'.includes(f)?1:2;const m=[];
+  while(m.length<len){const f=F[Math.random()*6|0];const l=m.length;
+    if(l&&m[l-1][0]===f)continue;
+    if(l>1&&axis(m[l-1][0])===axis(f)&&axis(m[l-2][0])===axis(f))continue;
+    m.push(f+["","'","2"][Math.random()*3|0]);}
+  return m;}
+function faceRot(n){if(n[2]===1)return'';if(n[2]===-1)return'rotateY(180deg)';if(n[0]===1)return'rotateY(90deg)';if(n[0]===-1)return'rotateY(-90deg)';return n[1]===1?'rotateX(90deg)':'rotateX(-90deg)';}
+function buildCube(moves){const s=solved();moves.forEach(m=>apply(s,m));
+  const cube=document.createElement('div');cube.className='cube';
+  const mk=k=>{const d=document.createElement('div');d.className='st';d.style.background=k.c;
+    d.style.transform=`translate3d(${(k.p[0]+k.n[0]*.5)*S}px,${-(k.p[1]+k.n[1]*.5)*S}px,${(k.p[2]+k.n[2]*.5)*S}px) ${faceRot(k.n)}`;return d;};
+  const vis=k=>k.n[0]===1||k.n[1]===1||k.n[2]===1;
+  s.filter(vis).forEach(k=>cube.appendChild(mk(k)));
+  cube._rest=()=>{cube._rest=null;s.filter(k=>!vis(k)).forEach(k=>cube.appendChild(mk(k)));};
+  return cube;}
+async function copy(t){try{await navigator.clipboard.writeText(t);}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(_){}a.remove();}}
+let cur=[];
+let show3d=true;
+const built=new Set();
+function unmount(c){const o=c.querySelector('.scene'),n=document.createElement('div');n.className='scene';o.replaceWith(n);c._built=0;built.delete(c);}
+const textBad=e=>{const R=e.getBoundingClientRect(),g=document.createRange();g.selectNodeContents(e.firstChild);const q=g.getBoundingClientRect();return q.top<R.top+2||q.bottom>R.bottom-22;};
+function mount(card){card._built=1;built.add(card);const sc=card.querySelector('.scene');const cube=buildCube(card._m);sc.appendChild(cube);
+  cube.style.transform=`scale(var(--k)) rotateX(-31deg) rotateY(-31deg)`; // 向きは固定(rx=-31, ry=-31)
+}
+function render(){document.getElementById('list').innerHTML='';cur=[];built.clear();removed=0;add(10,false);fit();window.scrollTo(0,dir>0?0:1e7);syncBuild();fit();pump();}
+// コピーのマーク(重なった2枚の紙)。押すと1秒だけ ✓ になる
+const CPI='<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><rect x="5.5" y="5.5" width="9" height="9" rx="1.5"/><path d="M10.5 3.5V3A1.5 1.5 0 0 0 9 1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.5"/></svg>';
+function add(n,comp){const list=document.getElementById('list'),made=[];
+  for(let k=0;k<n;k++){const i=cur.length;const m=gen();const txt=m.join(' ');cur.push(txt);
+    const card=document.createElement('div');card.className='card';card._m=m;
+    card.innerHTML=`<span class="no"><b>${i+1}</b></span><div class="scene"></div><div class="scr"></div>`;
+    const scr=card.querySelector('.scr');scr.textContent=txt;card._i=i;
+    const cp=document.createElement('button');cp.className='cp';cp.setAttribute('aria-label','コピー');cp.innerHTML=CPI;const rs=document.createElement('span');rs.className='rs';scr.appendChild(rs);card._rs=rs;scr.appendChild(cp);cp.onclick=()=>{copy(txt);cp.textContent='✓';setTimeout(()=>cp.innerHTML=CPI,1000);};
+    made.push(card);if(dir>0)list.appendChild(card);else list.insertBefore(card,list.firstChild);}
+  if(comp&&dir<0){const t=n*stepPx;scrollTo(0,scrollY+t);pos+=t;lastY=scrollY;} // 上に足した分だけ位置をずらして、見えている画面が動かないようにする
+  return made;
+}
+document.getElementById('gen').onclick=render;
+// 向きボタン: ↑=下へ進む(カードが下から上へ流れる) / ↓=上へ進む(カードが上から下へ流れる)。最初は↓。切り替えると一覧を作り直す
+// 設定の保存(端末内の localStorage)。保存できない環境では、何もせず、初期値で動く
+const store={get(k){try{return localStorage.getItem('scr.'+k);}catch(e){return null;}},set(k,v){try{localStorage.setItem('scr.'+k,v);}catch(e){}}};
+let dir=-1;
+const db=document.getElementById('dir');
+{const v=store.get('dir');if(v==='1'||v==='-1'){dir=+v;db.textContent=dir>0?'↑':'↓';}} // 前回の向き
+db.onclick=()=>{dir=-dir;db.textContent=dir>0?'↑':'↓';store.set('dir',dir);render();};
+let fitW=0,secVal=30,removed=0;
+function fit(){fitW=innerWidth;const h=Math.floor(Math.max(64,Math.min((innerHeight-document.querySelector('.bar').offsetHeight-8)/4-6,230)));const r=document.documentElement.style;r.setProperty('--rh',h+'px');stepPx=h+6;r.setProperty('--k',(h/190).toFixed(3));const sc=document.querySelector('.scr');const W=sc?sc.clientWidth-20:160;r.setProperty('--rfs',Math.max(7,Math.min(10,((sc?sc.clientWidth:150)-10-32)/11.4)).toFixed(1)+'px');let fs=Math.max(9,Math.min(0.9*Math.sqrt((h-8-22)*W/32.4),30));r.setProperty('--fs',fs.toFixed(1)+'px');
+  const over=()=>[...document.querySelectorAll('.scr')].slice(0,40).some(textBad);
+  for(let i=0;i<14&&fs>9&&over();i++){fs*=.93;r.setProperty('--fs',fs.toFixed(1)+'px');}
+  const cb=show3d&&document.querySelector('.cube');
+  if(cb){const R=cb.parentElement.getBoundingClientRect(),cx=R.left+R.width/2,cy=R.top+R.height/2;let hw=1,hh=1;
+    cb.querySelectorAll('.st').forEach(e=>{const q=e.getBoundingClientRect();hw=Math.max(hw,Math.abs(q.left-cx),Math.abs(q.right-cx));hh=Math.max(hh,Math.abs(q.top-cy),Math.abs(q.bottom-cy));});
+    const f=Math.min((R.width/2-1)/hw,(R.height/2-1)/hh);r.setProperty('--k',(h/190*f).toFixed(3));}}
+const pop=document.getElementById('pop'),ucsw=document.getElementById('ucsw');
+function setU(k){store.set('u',k);COL=sch(k);ucsw.style.background=C[k];pop.hidden=true;
+  [...pop.children].forEach(b=>b.classList.toggle('sel',b.dataset.k===k));
+  [...built].forEach(c=>{unmount(c);mount(c);});}
+'WYGBRO'.split('').forEach(k=>{const b=document.createElement('button');b.dataset.k=k;b.style.background=C[k];b.setAttribute('aria-label',k+'面を上にする');b.onclick=e=>{e.stopPropagation();setU(k);};pop.appendChild(b);});
+document.getElementById('uc').onclick=e=>{e.stopPropagation();pop.hidden=!pop.hidden;};
+// 画面のどこをタップしても、自動スクロールの再生/停止を切り替える(スクランブルの文字はコピーと同時に切り替わる)
+// iPhoneでは、押せない部分の click が届かないことがあるため、pointerdown/pointerup でタップを判定する
+// 10px以上動かした場合(スクロール・3Dのドラッグ)や、長く押した場合は、タップとして扱わない
+// ボタン・秒数の選択の上は、それぞれの操作だけ。色のメニューが開いているときは、閉じるだけ
+// 秒数の選択を開いている間のタップ(何も選ばずに欄外をタップ)は、選択を閉じるための操作なので、再生/停止を切り替えない
+// (選択が開いたままになって、次のタップまで無視されないよう、そのタップで選択の状態を解除する。選び終えたときも解除する)
+const secSel=document.getElementById('sec');let tapX=0,tapY=0,tapT=0,tapOn=false;
+secSel.addEventListener('change',()=>secSel.blur());
+addEventListener('pointerdown',e=>{tapX=e.clientX;tapY=e.clientY;tapT=performance.now();const open=document.activeElement===secSel;tapOn=!open;if(open)setTimeout(()=>secSel.blur(),0);},{passive:true});
+addEventListener('pointerup',e=>{if(ignoreUp){ignoreUp=false;tapOn=false;return;}if(!tapOn)return;tapOn=false;
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  if(Math.hypot(e.clientX-tapX,e.clientY-tapY)>10||performance.now()-tapT>600)return;
+  if(e.target.closest('button,select,label,.pop'))return;
+  const wasOpen=!pop.hidden;pop.hidden=true;if(wasOpen)return;au.click();});
+addEventListener('click',()=>{pop.hidden=true;});
+
+// ===== ソルブタイマー =====
+// スクランブルの行を長押し(0.5秒)すると Ready? になり、指を離した瞬間にスタート。画面のどこかをタップするとストップして、その行に結果(秒)を記録する
+// Ready? と計測中の時間は、結果が記録される位置(1回目なら一番左、2回目なら左から2番目…)に表示する
+// 動いている間は自動スクロールを止め、ストップしたら元の状態に戻す
+let pressing=false,stopGesture=false,timing=null,armed=null,ignoreUp=false,skipClick=false,lpTimer=0,lpX=0,lpY=0,wasAuto=false;
+const fmtT=v=>v.toFixed(2); // 例: 12.34 / 123.45
+// paint(c,live): 記録欄を描く。live を渡すと、次に記録される位置(すでに3つあるときは、古いものを除いた右端)に、live を置く
+function paint(c,live){const t=c._times||[],a=(live!=null&&t.length>=3?t.slice(-2):t).map(fmtT);if(live!=null)a.push(`<span class="lv">${live}</span>`);c._rs.innerHTML=a.join('\u00A0/ ');}
+function tmLoop(){if(!timing)return;timing.lv.textContent=fmtT((performance.now()-timing.t0)/1000);requestAnimationFrame(tmLoop);}
+function startTimer(card){paint(card,fmtT(0));timing={card,lv:card._rs.querySelector('.lv'),t0:performance.now()};card.classList.add('timing');document.documentElement.style.touchAction='none';wasAuto=auto;if(auto)au.click();tmLoop();}
+function stopTimer(){const t=timing;timing=null;const v=(performance.now()-t.t0)/1000,c=t.card;
+  // 結果は、その行に最大3回分(古いものから消える)。スクランブル欄の下の段に左詰めで、「 / 」で区切って並べる
+  (c._times=c._times||[]).push(v);if(c._times.length>3)c._times.shift();
+  paint(c,null);c.classList.add('rec');
+  c.classList.remove('timing');stopGesture=true;
+  if(wasAuto&&!auto)au.click();}
+// ストップは、指が触れた瞬間(pointerdown)に行う。このタップの pointerup と click は、他の操作として扱わない
+const endPress=()=>{pressing=false;if(stopGesture&&!timing){stopGesture=false;document.documentElement.style.touchAction='';}};
+addEventListener('pointerup',endPress,{capture:true,passive:true});
+addEventListener('pointercancel',endPress,{capture:true,passive:true});
+addEventListener('touchmove',e=>{if(timing||stopGesture||armed)e.preventDefault();},{passive:false});
+addEventListener('pointerdown',()=>{if(armed)disarm();pressing=true;ignoreUp=false;skipClick=false;if(timing){stopTimer();ignoreUp=true;skipClick=true;}},{capture:true,passive:true});
+const lpList=document.getElementById('list');
+const lpCancel=()=>{clearTimeout(lpTimer);lpTimer=0;};
+lpList.addEventListener('pointerdown',e=>{if(ignoreUp)return;const card=e.target.closest('.card');if(!card||e.target.closest('button'))return;
+  lpX=e.clientX;lpY=e.clientY;lpCancel();lpTimer=setTimeout(()=>{lpTimer=0;ignoreUp=true;skipClick=true;armed=card;card.classList.add('armed');paint(card,'Ready?');},500);});
+addEventListener('pointermove',e=>{if(lpTimer&&Math.hypot(e.clientX-lpX,e.clientY-lpY)>10)lpCancel();},{passive:true});
+// 長押しで Ready? になったあと、指を離した瞬間にタイマーが始まる。指が動いても、離すまで Ready? を続ける
+const disarm=()=>{if(!armed)return;const c=armed;armed=null;c.classList.remove('armed');paint(c,null);return c;};
+addEventListener('pointerup',()=>{lpCancel();const c=armed;if(c){disarm();startTimer(c);}},{passive:true});
+addEventListener('pointercancel',()=>{lpCancel();if(!armed)ignoreUp=false;},{passive:true});
+addEventListener('touchend',()=>{const c=armed;if(c){disarm();startTimer(c);}},{passive:true});
+lpList.addEventListener('contextmenu',e=>e.preventDefault());
+ucsw.style.background=C.W;pop.children[0].classList.add('sel');
+addEventListener('resize',()=>{if(innerWidth!==fitW){fit();pump();}});
+addEventListener('orientationchange',()=>setTimeout(fit,300));
+const idle=window.requestIdleCallback?(f=>requestIdleCallback(f,{timeout:300})):(f=>setTimeout(f,40));
+let sched=false;
+function want(){const L=listEl.getBoundingClientRect().top+scrollY,i0=Math.floor((scrollY-L)/stepPx);const i1=i0+Math.ceil(innerHeight/stepPx);return dir>0?[i0-3,i1+6]:[i0-6,i1+3];}
+function syncBuild(){if(!show3d)return;const cs=listEl.children,[lo,hi]=want();for(let i=Math.max(0,lo);i<=Math.min(cs.length-1,hi);i++)if(!cs[i]._built)mount(cs[i]);}
+function step(){const cs=listEl.children,len=cs.length;if(!len)return false;
+  // 手動スクロール中(指で触れている間と、慣性スクロールの間)
+  const busy=hold||pressing||performance.now()<cool+200;
+  if(dir>0){if(cs[len-1].getBoundingClientRect().bottom-innerHeight<stepPx*12){fitNew(add(1,false));return true;}}
+  else{
+    // 上にカードを足すと、位置を直すために scrollTo を使い、慣性スクロールが止まってしまう。手動スクロール中は、上端が近づく(残り2件分)まで待つ
+    if(cs[0].getBoundingClientRect().top>-stepPx*(busy?2:12)){fitNew(add(1,true));return true;}}
+  // カードが150件を超えたら、画面から遠い側の古いカードを1件ずつ消す(長時間の放置でカクつくのを防ぐ)
+  // ↓の向きでは下端(古い側)を消すだけでよい。↑の向きでは上端を消すので、位置を直す(手動スクロール中は待つ)
+  if(len>150){
+    if(dir<0){const e=cs[len-1];if(e.getBoundingClientRect().top>innerHeight+stepPx*10){built.delete(e);e.remove();return true;}}
+    else if(!busy){const e=cs[0];if(e.getBoundingClientRect().bottom<-stepPx*10){built.delete(e);e.remove();removed++;const y=Math.max(0,scrollY-stepPx);scrollTo(0,y);pos=Math.max(0,pos-stepPx);lastY=scrollY;return true;}}
+  }
+  const [lo,hi]=want();
+  for(const c of built){const di=dir>0?c._i-removed:cur.length-1-c._i;if(di<lo||di>hi){unmount(c);return true;}}
+  if(show3d)for(let i=Math.max(0,lo);i<=Math.min(len-1,hi);i++)if(!cs[i]._built){mount(cs[i]);return true;}
+  return false;}
+function pump(){if(sched)return;sched=true;idle(()=>{sched=false;if(step())pump();});}
+function fitNew(cards){const cs=cards.map(c=>c.querySelector('.scr'));const r=document.documentElement.style;let fs=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs'))||16;
+  const bad=()=>cs.some(textBad);
+  for(let i=0;i<14&&fs>9&&bad();i++){fs*=.93;r.setProperty('--fs',fs.toFixed(1)+'px');}}
+let auto=false,pos=0,lastT=0,lastY=0,hold=false;
+const secEl=document.getElementById('sec'),au=document.getElementById('auto');
+// 秒数は1秒刻みの選択(1〜999秒)。初期値は30秒
+for(let n=1;n<=999;n++)secEl.add(new Option(n,n));
+secEl.value=30;
+{const v=+store.get('sec');if(v>=1&&v<=999){secEl.value=v;secVal=v;}} // 前回の秒数
+secEl.addEventListener('change',()=>{secVal=+secEl.value;store.set('sec',secVal);});
+const listEl=document.getElementById('list');let stepPx=150;
+let cool=0;
+function tick(t){if(!auto)return;const dt=Math.min((t-lastT)/1000,.1);lastT=t;
+  // 押している間(長押しの準備中も)と、手動で動かされた直後は、自動スクロールを止める
+  const ext=hold||pressing||armed||Math.abs(scrollY-lastY)>.05;
+  if(ext)cool=t+400; // 手動の動きが止まっても、0.4秒は待ってから再開する
+  if(ext||t<cool){pos=Math.max(0,scrollY);listEl.style.transform='translate3d(0,0,0)';}
+  else{const sec=secVal;pos=Math.max(0,pos+dir*stepPx/sec*dt);const base=Math.floor(pos);
+    if(base!==Math.round(scrollY))scrollTo(0,base);
+    listEl.style.transform=`translate3d(0,${(base-pos).toFixed(2)}px,0)`;}
+  lastY=scrollY;requestAnimationFrame(tick);}
+au.onclick=()=>{auto=!auto;if(!auto)listEl.style.transform='';au.textContent=auto?'■':'▶';au.classList.toggle('pri',!auto);
+  if(auto){cool=0;pos=Math.max(0,scrollY);lastY=scrollY;lastT=performance.now();requestAnimationFrame(tick);}};
+addEventListener('touchstart',()=>{hold=true;},{passive:true});
+addEventListener('touchend',()=>{hold=false;},{passive:true});
+addEventListener('touchcancel',()=>{hold=false;},{passive:true});
+addEventListener('wheel',()=>{pos=Math.max(0,scrollY);cool=performance.now()+400;},{passive:true});
+{const u=store.get('u');if(u&&SCH[u])setU(u);} // 前回のU面の色
+render();fit();
+addEventListener('scroll',pump,{passive:true});pump();au.click();
+</script>
+</body>
+</html>
