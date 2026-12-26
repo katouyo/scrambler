@@ -50,6 +50,85 @@ button.pri{background:var(--accent);color:var(--accent-t);border-color:var(--acc
 <div class="bar"><div class="pop" id="pop" hidden></div><button id="auto" class="pri" aria-label="自動スクロールの開始・停止">▶</button><label class="sec"><select id="sec" aria-label="1件を進める秒数"></select>秒</label><button id="dir" aria-label="スクロールの向き">↓</button><span class="sp"></span><button id="uc" aria-label="U面の色"><i id="ucsw"></i>U</button><button id="gen">リセット</button></div>
 <div class="grid" id="list"></div><div id="more" style="height:1px"></div>
 </main>
+<script type="text/plain" id="rs-src">
+// --- キューブの模型(54枚のステッカー)と、各手の動き ---
+const AX={U:[0,1,0],D:[0,-1,0],F:[0,0,1],B:[0,0,-1],R:[1,0,0],L:[-1,0,0]};
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function rot(v,a){const d=dot(v,a),c=[a[1]*v[2]-a[2]*v[1],a[2]*v[0]-a[0]*v[2],a[0]*v[1]-a[1]*v[0]];return [a[0]*d-c[0],a[1]*d-c[1],a[2]*d-c[2]].map(Math.round);}
+function turn(s,mv){const a=AX[mv[0]],t=mv[1]==='2'?2:mv[1]==="'"?3:1;for(let i=0;i<t;i++)for(const k of s)if(dot(k.p,a)===1){k.p=rot(k.p,a);k.n=rot(k.n,a);}}
+const key=(p,n)=>p.join(',')+'|'+n.join(',');
+const base=[];for(const f in AX){const n=AX[f];for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){const p=[x,y,z];if(dot(p,n)===1)base.push({p,n:n.slice()});}}
+const idx=new Map(base.map((k,i)=>[key(k.p,k.n),i]));
+const MOVES=[];for(const f of 'URFDLB')for(const t of ['',"'",'2'])MOVES.push(f+t);
+const PERM=MOVES.map(m=>{const s=base.map(k=>({p:k.p.slice(),n:k.n.slice()}));turn(s,m);return s.map(k=>idx.get(key(k.p,k.n)));});
+// --- 公式と同じ、ランダム状態方式(全状態から偏りなく選び、2段階の探索で短い手順にする) ---
+function makeRS(base,idx,key,PERM,dot){
+const CP=[[1,1,1],[-1,1,1],[-1,1,-1],[1,1,-1],[1,-1,1],[-1,-1,1],[-1,-1,-1],[1,-1,-1]];
+const EP=[[1,1,0],[0,1,1],[-1,1,0],[0,1,-1],[1,-1,0],[0,-1,1],[-1,-1,0],[0,-1,-1],[1,0,1],[-1,0,1],[-1,0,-1],[1,0,-1]];
+const gp=(p,n)=>idx.get(key(p,n)),cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const CS=CP.map(p=>{const ny=[0,p[1],0],nx=[p[0],0,0],nz=[0,0,p[2]];const o=dot(cr(ny,nx),nz)>0?[ny,nx,nz]:[ny,nz,nx];return o.map(n=>gp(p,n));});
+const ES=EP.map(p=>{const n=[[p[0],0,0],[0,p[1],0],[0,0,p[2]]].filter(v=>v[0]||v[1]||v[2]);const ref=p[1]!==0?n.find(v=>v[1]):n.find(v=>v[2]);return [ref,...n.filter(v=>v!==ref)].map(v=>gp(p,v));});
+const loc=(S,pos)=>{for(let c=0;c<S.length;c++){const k=S[c].indexOf(pos);if(k>=0)return [c,k];}};
+// 基本6面の1/4回転(U R F D L B)ごとの動き
+const MV=[0,1,2,3,4,5].map(f=>{const q=PERM[f*3],cd=[],cdel=[],ed=[],edel=[];
+  CS.forEach((S,c)=>{const [d,k]=loc(CS,q[S[0]]);cd[c]=d;cdel[c]=k;});
+  ES.forEach((S,c)=>{const [d,k]=loc(ES,q[S[0]]);ed[c]=d;edel[c]=k;});return {cd,cdel,ed,edel};});
+const mvOf=m=>{const f=m/3|0,t=m%3===0?1:m%3===1?3:2;return [f,t];};
+function apply(st,m){let [f,t]=mvOf(m);const M=MV[f];let {cp,co,ep,eo}=st;
+  for(let i=0;i<t;i++){const cp2=[],co2=[],ep2=[],eo2=[];for(let c=0;c<8;c++){const d=M.cd[c];cp2[d]=cp[c];co2[d]=(co[c]+M.cdel[c])%3;}
+    for(let c=0;c<12;c++){const d=M.ed[c];ep2[d]=ep[c];eo2[d]=(eo[c]+M.edel[c])%2;}cp=cp2;co=co2;ep=ep2;eo=eo2;}
+  return {cp,co,ep,eo};}
+const solvedSt=()=>({cp:[0,1,2,3,4,5,6,7],co:Array(8).fill(0),ep:[...Array(12).keys()],eo:Array(12).fill(0)});
+// 座標
+const C=[];for(let n=0;n<13;n++){C[n]=[];for(let k=0;k<5;k++)C[n][k]=k===0?1:n===0?0:C[n-1][k-1]+C[n-1][k];}
+const twist=s=>{let t=0;for(let i=0;i<7;i++)t=t*3+s.co[i];return t;};
+const flip=s=>{let f=0;for(let i=0;i<11;i++)f=f*2+s.eo[i];return f;};
+const slice=s=>{let k=0,r=0;for(let p=0;p<12;p++)if(s.ep[p]>=8){k++;r+=C[p][k];}return r;};
+const rank=a=>{const n=a.length;let r=0;for(let i=0;i<n;i++){let c=0;for(let j=i+1;j<n;j++)if(a[j]<a[i])c++;r=r*(n-i)+c;}return r;};
+const unrank=(r,n)=>{const d=[];for(let i=n-1;i>=0;i--){d[i]=r%(n-i);r=(r/(n-i))|0;}const av=[...Array(n).keys()],o=[];for(let i=0;i<n;i++)o.push(av.splice(d[i],1)[0]);return o;};
+const cpR=s=>rank(s.cp),udR=s=>rank(s.ep.slice(0,8)),slR=s=>rank(s.ep.slice(8).map(v=>v-8));
+function fromTwist(t){const s=solvedSt();let sum=0;for(let i=6;i>=0;i--){s.co[i]=t%3;sum+=t%3;t=(t/3)|0;}s.co[7]=(3-sum%3)%3;return s;}
+function fromFlip(f){const s=solvedSt();let sum=0;for(let i=10;i>=0;i--){s.eo[i]=f&1;sum+=f&1;f>>=1;}s.eo[11]=sum%2;return s;}
+function fromSlice(r){const pos=[];for(let k=4;k>=1;k--){let p=11;while(C[p][k]>r)p--;pos[k-1]=p;r-=C[p][k];}
+  const s=solvedSt(),ep=Array(12).fill(-1);pos.forEach((p,i)=>ep[p]=8+i);let u=0;for(let p=0;p<12;p++)if(ep[p]<0)ep[p]=u++;s.ep=ep;return s;}
+const P1=[...Array(18).keys()],P2=[0,1,2,9,10,11,5,8,14,17];
+function tab(n,from,get,moves){const T=new Int32Array(n*moves.length);for(let i=0;i<n;i++){const s=from(i);moves.forEach((m,j)=>T[i*moves.length+j]=get(apply(s,m)));}return T;}
+function prune(n1,n2,T1,T2,s1,s2,nm){const D=new Int8Array(n1*n2).fill(-1);D[s1*n2+s2]=0;let fr=[s1*n2+s2],d=0;
+  while(fr.length){const nx=[];d++;for(const x of fr){const a=(x/n2)|0,b=x%n2;for(let j=0;j<nm;j++){const y=T1[a*nm+j]*n2+T2[b*nm+j];if(D[y]<0){D[y]=d;nx.push(y);}}}fr=nx;}return D;}
+let TB=null;
+function build(){if(TB)return TB;const g={};
+  g.tw=tab(2187,fromTwist,twist,P1);g.fl=tab(2048,fromFlip,flip,P1);g.sl=tab(495,fromSlice,slice,P1);
+  const sS=slice(solvedSt());
+  g.pTS=prune(2187,495,g.tw,g.sl,0,sS,18);g.pFS=prune(2048,495,g.fl,g.sl,0,sS,18);
+  const fromCP=r=>{const s=solvedSt();s.cp=unrank(r,8);return s;},fromUD=r=>{const s=solvedSt();s.ep=[...unrank(r,8),8,9,10,11];return s;},fromSL=r=>{const s=solvedSt();s.ep=[0,1,2,3,4,5,6,7,...unrank(r,4).map(v=>v+8)];return s;};
+  g.cp=tab(40320,fromCP,cpR,P2);g.ud=tab(40320,fromUD,udR,P2);g.s2=tab(24,fromSL,slR,P2);
+  g.pCS=prune(40320,24,g.cp,g.s2,0,0,10);g.pES=prune(40320,24,g.ud,g.s2,0,0,10);return TB=g;}
+const FN='URFDLB',tokOf=m=>FN[m/3|0]+["","'","2"][m%3];
+const invTok=t=>t.length===1?t+"'":t[1]==="'"?t[0]:t;
+function solve(st,maxLen,deadline){const g=build();const path=[];let res=null;
+  const dfs2=(cp,ud,sl,left,last)=>{const h=Math.max(g.pCS[cp*24+sl],g.pES[ud*24+sl]);if(h>left)return false;if(left===0)return h===0;
+    for(let j=0;j<10;j++){const m=P2[j],f=m/3|0;if(f===last||(last>=0&&Math.abs(f-last)===3&&f<last))continue;path.push(m);
+      if(dfs2(g.cp[cp*10+j],g.ud[ud*10+j],g.s2[sl*10+j],left-1,f))return true;path.pop();}return false;};
+  const leaf=(left)=>{let s=st;for(const m of path)s=apply(s,m);const c=cpR(s),u=udR(s),l=slR(s);const n0=path.length;
+    for(let d=0;d<=Math.min(10,left);d++){if(dfs2(c,u,l,d,(path[n0-1]/3|0)))return true;}path.length=n0;return false;};
+  const dfs1=(t,f,s,left,last)=>{if(Date.now()>deadline)throw 0;const h=Math.max(g.pTS[t*495+s],g.pFS[f*495+s]);if(h>left)return false;
+    if(left===0)return h===0&&leaf(maxLen-path.length);
+    for(let m=0;m<18;m++){const fc=m/3|0;if(fc===last||(last>=0&&Math.abs(fc-last)===3&&fc<last))continue;path.push(m);
+      if(dfs1(g.tw[t*18+m],g.fl[f*18+m],g.sl[s*18+m],left-1,fc))return true;path.pop();}return false;};
+  const t0=twist(st),f0=flip(st),s0=slice(st);
+  try{for(let d=0;d<=maxLen;d++){path.length=0;if(dfs1(t0,f0,s0,d,-1))return path.slice();}}catch(e){if(e!==0)throw e;}
+  return null;}
+function randSt(){const sh=n=>{const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
+  const par=a=>{let p=0;for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++)if(a[i]>a[j])p^=1;return p;};
+  const cp=sh(8),ep=sh(12);if(par(cp)!==par(ep)){[ep[0],ep[1]]=[ep[1],ep[0]];}
+  const co=[],eo=[];let a=0,b=0;for(let i=0;i<7;i++){co[i]=Math.random()*3|0;a+=co[i];}co[7]=(3-a%3)%3;for(let i=0;i<11;i++){eo[i]=Math.random()*2|0;b+=eo[i];}eo[11]=b%2;return {cp,co,ep,eo};}
+function scramble(){const st=randSt();let p=null;
+  for(const [L,ms] of [[20,150],[22,300],[40,1e9]]){p=solve(st,L,Date.now()+ms);if(p)break;}
+  return p.reverse().map(m=>invTok(tokOf(m)));}
+return {scramble,randSt,solve,apply,solvedSt,build,twist,flip,slice,cpR,udR,slR,tokOf,invTok,CS,ES,loc};
+}
+const RS=makeRS(base,idx,key,PERM,dot);
+</script>
 <script>
 const C={W:'#ffffff',Y:'#ffd500',G:'#009b48',B:'#0a4fd6',R:'#d6231e',O:'#ff7a00'};
 const SCH={W:'WYGBRO',Y:'YWGBOR',G:'GBYWRO',B:'BGWYRO',R:'ROGBYW',O:'ORGBWY'};
@@ -90,7 +169,7 @@ function render(){document.getElementById('list').innerHTML='';cur=[];built.clea
 // コピーのマーク(重なった2枚の紙)。押すと1秒だけ ✓ になる
 const CPI='<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><rect x="5.5" y="5.5" width="9" height="9" rx="1.5"/><path d="M10.5 3.5V3A1.5 1.5 0 0 0 9 1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.5"/></svg>';
 function add(n,comp){const list=document.getElementById('list'),made=[];
-  for(let k=0;k<n;k++){const i=cur.length;const m=gen();const txt=m.join(' ');cur.push(txt);
+  for(let k=0;k<n;k++){const i=cur.length;const m=takeScr();const txt=m.join(' ');cur.push(txt);
     const card=document.createElement('div');card.className='card';card._m=m;
     card.innerHTML=`<span class="no"><b>${i+1}</b></span><div class="scene"></div><div class="scr"></div>`;
     const scr=card.querySelector('.scr');scr.textContent=txt;card._i=i;
@@ -107,8 +186,33 @@ let dir=-1;
 const db=document.getElementById('dir');
 {const v=store.get('dir');if(v==='1'||v==='-1'){dir=+v;db.textContent=dir>0?'↑':'↓';}} // 前回の向き
 db.onclick=()=>{dir=-dir;db.textContent=dir>0?'↑':'↓';store.set('dir',dir);render();};
+// ===== 公式方式のスクランブルの供給 =====
+// 計算が重い(1件あたり約0.2秒、初回の表づくりは数秒)ので、別スレッド(Worker)で先に作っておき、カードを作るときに取り出す
+// Worker が使えない環境では、このページの中で、空き時間に1件ずつ作る
+const RSSRC=document.getElementById('rs-src').textContent;
+const POOL=24;let pool=[],asked=0,worker=null,rsMain=null,fillWait=false;
+function fillPool(){
+  if(worker){while(pool.length+asked<POOL){asked++;worker.postMessage(0);}return;}
+  if(!rsMain||fillWait||pool.length>=POOL)return;
+  fillWait=true;idle(()=>{fillWait=false;try{pool.push(rsMain.scramble());}catch(e){pool.push(gen(20));}fillPool();});
+}
+function startRS(onReady){
+  const main=()=>{worker=null;setTimeout(()=>{rsMain=new Function(RSSRC+';return RS;')();rsMain.build();fillPool();const w=()=>pool.length>=10?onReady():setTimeout(w,100);w();},30);};
+  try{
+    const glue='\nonmessage=()=>{postMessage(RS.scramble());};RS.build();postMessage("ready");';
+    worker=new Worker(URL.createObjectURL(new Blob([RSSRC+glue],{type:'text/javascript'})));
+    let ok=false;
+    worker.onmessage=e=>{if(e.data==='ready'){ok=true;fillPool();return;}asked--;pool.push(e.data);fillPool();if(pool.length>=10&&onReady){const f=onReady;onReady=null;f();}};
+    worker.onerror=()=>{if(!ok){try{worker.terminate();}catch(_){}pool=[];asked=0;main();}};
+  }catch(e){main();}
+}
+// takeScr(): 用意したスクランブルを1件取り出す。足りないときだけ、簡易方式(ランダムな20手)で代用する
+function takeScr(){const m=pool.length?pool.shift():gen(20);fillPool();return m;}
 let fitW=0,secVal=30,removed=0;
-function fit(){fitW=innerWidth;const h=Math.floor(Math.max(64,Math.min((innerHeight-document.querySelector('.bar').offsetHeight-8)/4-6,230)));const r=document.documentElement.style;r.setProperty('--rh',h+'px');stepPx=h+6;r.setProperty('--k',(h/190).toFixed(3));const sc=document.querySelector('.scr');const W=sc?sc.clientWidth-20:160;r.setProperty('--rfs',Math.max(7,Math.min(10,((sc?sc.clientWidth:150)-10-32)/11.4)).toFixed(1)+'px');let fs=Math.max(9,Math.min(0.9*Math.sqrt((h-8-22)*W/32.4),30));r.setProperty('--fs',fs.toFixed(1)+'px');
+function fit(){fitW=innerWidth;// 1画面に入れるカードの件数 n: 最低4件。画面が縦に長い端末では、カードが縦長になりすぎないよう、横幅に合わせて件数を増やす
+  const avail=innerHeight-document.querySelector('.bar').offsetHeight-8;
+  const n=Math.max(4,Math.ceil(avail/(0.38*innerWidth+6)));
+  const h=Math.floor(Math.max(64,Math.min(avail/n-6,230)));const r=document.documentElement.style;r.setProperty('--rh',h+'px');stepPx=h+6;r.setProperty('--k',(h/190).toFixed(3));const sc=document.querySelector('.scr');const W=sc?sc.clientWidth-20:160;r.setProperty('--rfs',Math.max(7,Math.min(10,((sc?sc.clientWidth:150)-10-32)/11.4)).toFixed(1)+'px');let fs=Math.max(9,Math.min(0.9*Math.sqrt((h-8-22)*W/44),30));r.setProperty('--fs',fs.toFixed(1)+'px');
   const over=()=>[...document.querySelectorAll('.scr')].slice(0,40).some(textBad);
   for(let i=0;i<14&&fs>9&&over();i++){fs*=.93;r.setProperty('--fs',fs.toFixed(1)+'px');}
   const cb=show3d&&document.querySelector('.cube');
@@ -223,8 +327,9 @@ addEventListener('touchend',()=>{hold=false;},{passive:true});
 addEventListener('touchcancel',()=>{hold=false;},{passive:true});
 addEventListener('wheel',()=>{pos=Math.max(0,scrollY);cool=performance.now()+400;},{passive:true});
 {const u=store.get('u');if(u&&SCH[u])setU(u);} // 前回のU面の色
-render();fit();
-addEventListener('scroll',pump,{passive:true});pump();au.click();
+addEventListener('scroll',pump,{passive:true});
+document.getElementById('list').innerHTML='<div style="padding:28px 12px;text-align:center;color:var(--sub);font-size:.9rem">スクランブルを準備中…(初回は数秒かかります)</div>';
+startRS(()=>{render();fit();pump();au.click();});
 </script>
 </body>
 </html>
