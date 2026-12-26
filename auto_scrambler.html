@@ -209,10 +209,10 @@ function startRS(onReady){
 // takeScr(): 用意したスクランブルを1件取り出す。足りないときだけ、簡易方式(ランダムな20手)で代用する
 function takeScr(){const m=pool.length?pool.shift():gen(20);fillPool();return m;}
 let fitW=0,secVal=30,removed=0;
-function fit(){fitW=innerWidth;// 1画面に入れるカードの件数 n: 最低4件。画面が縦に長い端末では、カードが縦長になりすぎないよう、横幅に合わせて件数を増やす
-  const avail=innerHeight-document.querySelector('.bar').offsetHeight-8;
-  const n=Math.max(4,Math.ceil(avail/(0.38*innerWidth+6)));
-  const h=Math.floor(Math.max(64,Math.min(avail/n-6,230)));const r=document.documentElement.style;r.setProperty('--rh',h+'px');stepPx=h+6;r.setProperty('--k',(h/190).toFixed(3));const sc=document.querySelector('.scr');const W=sc?sc.clientWidth-20:160;r.setProperty('--rfs',Math.max(7,Math.min(10,((sc?sc.clientWidth:150)-10-32)/11.4)).toFixed(1)+'px');let fs=Math.max(9,Math.min(0.9*Math.sqrt((h-8-22)*W/44),30));r.setProperty('--fs',fs.toFixed(1)+'px');
+function fit(){fitW=innerWidth;// カードの縦横比を固定する: 高さ = カードの幅 × 0.326(iPhone SE 第2世代で、高さ約117px・幅約359pxのときの比)
+  // 端末の横幅に合わせて、カードの大きさが決まる(1画面に入る件数は、画面の高さしだい)
+  const cw=Math.min(innerWidth,640)-16;
+  const h=Math.floor(Math.max(64,cw*0.326));const r=document.documentElement.style;r.setProperty('--rh',h+'px');stepPx=h+6;r.setProperty('--k',(h/190).toFixed(3));const sc=document.querySelector('.scr');const W=sc?sc.clientWidth-20:160;r.setProperty('--rfs',Math.max(7,Math.min(10,((sc?sc.clientWidth:150)-10-32)/11.4)).toFixed(1)+'px');let fs=Math.max(9,Math.min(0.9*Math.sqrt((h-8-22)*W/44),30));r.setProperty('--fs',fs.toFixed(1)+'px');
   const over=()=>[...document.querySelectorAll('.scr')].slice(0,40).some(textBad);
   for(let i=0;i<14&&fs>9&&over();i++){fs*=.93;r.setProperty('--fs',fs.toFixed(1)+'px');}
   const cb=show3d&&document.querySelector('.cube');
