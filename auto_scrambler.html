@@ -37,9 +37,9 @@ button.pri{background:var(--accent);color:var(--accent-t);border-color:var(--acc
 .card.rec .no{color:var(--accent)} /* 結果のある行は、番号も青 */
 .rs{position:absolute;left:10px;right:32px;bottom:4px;white-space:nowrap;overflow:hidden;font-size:var(--rfs,9px);line-height:1.1;font-weight:600;color:var(--sub);font-variant-numeric:tabular-nums;pointer-events:none}
 .card.timing{outline:2px solid var(--accent);outline-offset:-2px}.card.armed{outline:2px dashed var(--accent);outline-offset:-2px}
-.scr{position:relative;flex:1;min-width:0;padding:6px 10px 22px 10px;display:flex;align-items:center;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:var(--fs,13px);font-weight:700;line-height:1.25}
+.scr{position:relative;flex:1;min-width:0;padding:6px 10px 22px 10px;display:flex;align-items:center;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:var(--fs,13px);font-weight:700;line-height:1.25;word-spacing:-.15em}
 .scr b{font-weight:700}.scr i{font-style:normal;color:inherit}
-.scene{display:flex;overscroll-behavior:contain;-webkit-touch-callout:none;flex:none;width:var(--rh);border-right:1px solid var(--line);height:auto;perspective:600px;align-items:center;justify-content:center;user-select:none}
+.scene{display:flex;overscroll-behavior:contain;-webkit-touch-callout:none;flex:none;width:var(--sw,var(--rh));border-right:1px solid var(--line);height:auto;perspective:600px;align-items:center;justify-content:center;user-select:none}
 #dir{width:2.2em;padding:6px 0;text-align:center;font-weight:700}
 .cube{position:relative;width:0;height:0;transform-style:preserve-3d}
 .st{position:absolute;width:34px;height:34px;left:-17px;top:-17px;box-sizing:border-box;border:2px solid #111;border-radius:5px;backface-visibility:hidden}
@@ -161,7 +161,7 @@ let cur=[];
 let show3d=true;
 const built=new Set();
 function unmount(c){const o=c.querySelector('.scene'),n=document.createElement('div');n.className='scene';o.replaceWith(n);c._built=0;built.delete(c);}
-const textBad=e=>{const R=e.getBoundingClientRect(),g=document.createRange();g.selectNodeContents(e.firstChild);const q=g.getBoundingClientRect();return q.top<R.top+2||q.bottom>R.bottom-22;};
+const textBad=e=>{const R=e.getBoundingClientRect(),g=document.createRange();g.selectNodeContents(e.firstChild);const q=g.getBoundingClientRect();if(!q.width&&!q.height)return false;return q.top<R.top+2||q.bottom>R.bottom-22;};
 function mount(card){card._built=1;built.add(card);const sc=card.querySelector('.scene');const cube=buildCube(card._m);sc.appendChild(cube);
   cube.style.transform=`scale(var(--k)) rotateX(-31deg) rotateY(-31deg)`; // 向きは固定(rx=-31, ry=-31)
 }
@@ -212,9 +212,14 @@ let fitW=0,secVal=30,removed=0;
 function fit(){fitW=innerWidth;// カードの縦横比を固定する: 高さ = カードの幅 × 0.326(iPhone SE 第2世代で、高さ約117px・幅約359pxのときの比)
   // 端末の横幅に合わせて、カードの大きさが決まる(1画面に入る件数は、画面の高さしだい)
   const cw=Math.min(innerWidth,640)-16;
-  const h=Math.floor(Math.max(64,cw*0.326));const r=document.documentElement.style;r.setProperty('--rh',h+'px');stepPx=h+6;r.setProperty('--k',(h/190).toFixed(3));const sc=document.querySelector('.scr');const W=sc?sc.clientWidth-20:160;r.setProperty('--rfs',Math.max(7,Math.min(10,((sc?sc.clientWidth:150)-10-32)/11.4)).toFixed(1)+'px');let fs=Math.max(9,Math.min(0.9*Math.sqrt((h-8-22)*W/44),30));r.setProperty('--fs',fs.toFixed(1)+'px');
-  const over=()=>[...document.querySelectorAll('.scr')].slice(0,40).some(textBad);
-  for(let i=0;i<14&&fs>9&&over();i++){fs*=.93;r.setProperty('--fs',fs.toFixed(1)+'px');}
+  const narrow=innerWidth<=380; // iPhone SE(第2世代)のような幅の狭い端末は、文字の入る面積が足りないので、カードを少し高くして、3Dの枠を細くする
+  const h=Math.floor(Math.max(64,cw*(narrow?0.36:0.326)));const r=document.documentElement.style;r.setProperty('--rh',h+'px');r.setProperty('--sw',Math.round(h*(narrow?0.8:0.9))+'px');stepPx=h+6;r.setProperty('--k',(h/190).toFixed(3));const sc=document.querySelector('.scr');const W=Math.max(60,(sc?sc.clientWidth:180)-20);r.setProperty('--rfs',Math.max(7,Math.min(10,((sc?sc.clientWidth:150)-10-32)/11.4)).toFixed(1)+'px');// 文字の大きさ: 共通の大きさは、「最悪の場合」ではなく、ふつうの長さのスクランブルが収まる大きさを目安にする(大きく表示できる)
+  // 収まらない一部のカードだけは、そのカードだけ小さくする(下の shrinkOne)
+  const all=[...document.querySelectorAll('.scr')];all.forEach(e=>e.style.fontSize='');
+  let fs=Math.max(9,Math.min(Math.sqrt((h-8-22)*W/33),30));r.setProperty('--fs',fs.toFixed(1)+'px');
+  const sample=all.slice(0,40),lim=Math.max(1,Math.ceil(sample.length*0.1)); // 見本のうち、1割までは、収まらなくてもよい
+  for(let i=0;i<40&&fs>9&&sample.filter(e=>!fitsAt(e.firstChild.textContent,fs)).length>lim;i++){fs*=.97;r.setProperty('--fs',fs.toFixed(1)+'px');}
+  all.forEach(shrinkOne);
   const cb=show3d&&document.querySelector('.cube');
   if(cb){const R=cb.parentElement.getBoundingClientRect(),cx=R.left+R.width/2,cy=R.top+R.height/2;let hw=1,hh=1;
     cb.querySelectorAll('.st').forEach(e=>{const q=e.getBoundingClientRect();hw=Math.max(hw,Math.abs(q.left-cx),Math.abs(q.right-cx));hh=Math.max(hh,Math.abs(q.top-cy),Math.abs(q.bottom-cy));});
@@ -250,19 +255,19 @@ const fmtT=v=>v.toFixed(2); // 例: 12.34 / 123.45
 // paint(c,live): 記録欄を描く。live を渡すと、次に記録される位置(すでに3つあるときは、古いものを除いた右端)に、live を置く
 function paint(c,live){const t=c._times||[],a=(live!=null&&t.length>=3?t.slice(-2):t).map(fmtT);if(live!=null)a.push(`<span class="lv">${live}</span>`);c._rs.innerHTML=a.join('\u00A0/ ');}
 function tmLoop(){if(!timing)return;timing.lv.textContent=fmtT((performance.now()-timing.t0)/1000);requestAnimationFrame(tmLoop);}
-function startTimer(card){paint(card,fmtT(0));timing={card,lv:card._rs.querySelector('.lv'),t0:performance.now()};card.classList.add('timing');document.documentElement.style.touchAction='none';wasAuto=auto;if(auto)au.click();tmLoop();}
+function startTimer(card){paint(card,fmtT(0));timing={card,lv:card._rs.querySelector('.lv'),t0:performance.now()};card.classList.add('timing');document.documentElement.style.touchAction='none';wasAuto=auto;if(auto)au.click();tmLoop();syncLock();}
 function stopTimer(){const t=timing;timing=null;const v=(performance.now()-t.t0)/1000,c=t.card;
   // 結果は、その行に最大3回分(古いものから消える)。スクランブル欄の下の段に左詰めで、「 / 」で区切って並べる
   (c._times=c._times||[]).push(v);if(c._times.length>3)c._times.shift();
   paint(c,null);c.classList.add('rec');
   c.classList.remove('timing');stopGesture=true;
-  if(wasAuto&&!auto)au.click();}
+  if(wasAuto&&!auto)au.click();syncLock();}
 // ストップは、指が触れた瞬間(pointerdown)に行う。このタップの pointerup と click は、他の操作として扱わない
 const endPress=()=>{pressing=false;if(stopGesture&&!timing){stopGesture=false;document.documentElement.style.touchAction='';}};
 addEventListener('pointerup',endPress,{capture:true,passive:true});
 addEventListener('pointercancel',endPress,{capture:true,passive:true});
 addEventListener('touchmove',e=>{if(timing||stopGesture||armed)e.preventDefault();},{passive:false});
-addEventListener('pointerdown',()=>{if(armed)disarm();pressing=true;ignoreUp=false;skipClick=false;if(timing){stopTimer();ignoreUp=true;skipClick=true;}},{capture:true,passive:true});
+addEventListener('pointerdown',()=>{syncLock();if(armed)disarm();pressing=true;ignoreUp=false;skipClick=false;if(timing){stopTimer();ignoreUp=true;skipClick=true;}},{capture:true,passive:true});
 const lpList=document.getElementById('list');
 const lpCancel=()=>{clearTimeout(lpTimer);lpTimer=0;};
 lpList.addEventListener('pointerdown',e=>{if(ignoreUp)return;const card=e.target.closest('.card');if(!card||e.target.closest('button'))return;
@@ -299,9 +304,26 @@ function step(){const cs=listEl.children,len=cs.length;if(!len)return false;
   if(show3d)for(let i=Math.max(0,lo);i<=Math.min(len-1,hi);i++)if(!cs[i]._built){mount(cs[i]);return true;}
   return false;}
 function pump(){if(sched)return;sched=true;idle(()=>{sched=false;if(step())pump();});}
-function fitNew(cards){const cs=cards.map(c=>c.querySelector('.scr'));const r=document.documentElement.style;let fs=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs'))||16;
-  const bad=()=>cs.some(textBad);
-  for(let i=0;i<14&&fs>9&&bad();i++){fs*=.93;r.setProperty('--fs',fs.toFixed(1)+'px');}}
+// shrinkOne(e): 共通の大きさで文字がはみ出すカードだけ、そのカードの文字を小さくする
+// 画面の外のカードは、ブラウザが描画を省くので、文字の幅や高さを測れない。そこで、画面の外に置いた測定用のカード(実際のカードと同じ大きさ・同じ書式)で、収まるかを調べる
+let mCard=null;
+function measurer(){if(!mCard){mCard=document.createElement('div');mCard.className='card';mCard.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden;content-visibility:visible;pointer-events:none';
+    mCard.innerHTML='<span class="no"><b>1</b></span><div class="scene"></div><div class="scr">x</div>';document.body.appendChild(mCard);}
+  mCard.style.width=(Math.min(innerWidth,640)-16)+'px';return mCard.querySelector('.scr');}
+function fitsAt(txt,f){const s=measurer();s.firstChild.textContent=txt;s.style.fontSize=f.toFixed(1)+'px';return !textBad(s);}
+// shrinkOne(e): 共通の大きさで文字がはみ出すカードだけ、そのカードの文字を小さくする
+function shrinkOne(e){const g=parseFloat(document.documentElement.style.getPropertyValue('--fs'))||12,txt=e.firstChild.textContent;let f=g;for(let i=0;i<30&&f>8&&!fitsAt(txt,f);i++)f*=.97;e.style.fontSize=f<g?f.toFixed(1)+'px':'';}
+function fitNew(cards){cards.forEach(c=>shrinkOne(c.querySelector('.scr')));}
+// ===== 画面を消さない(Screen Wake Lock) =====
+// 自動スクロール中と、タイマーを計っている間は、画面が自動で消えないようにする。非対応の端末では、何もしない
+let wl=null;
+async function syncLock(){const need=auto||!!timing;
+  try{
+    if(need&&!wl&&navigator.wakeLock&&document.visibilityState==='visible'){const l=await navigator.wakeLock.request('screen');wl=l;l.addEventListener('release',()=>{if(wl===l)wl=null;});if(!(auto||timing)){await l.release();wl=null;}}
+    else if(!need&&wl){const l=wl;wl=null;await l.release();}
+  }catch(e){wl=null;}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncLock();}); // 画面が隠れると解除されるので、戻ってきたら取り直す
 let auto=false,pos=0,lastT=0,lastY=0,hold=false;
 const secEl=document.getElementById('sec'),au=document.getElementById('auto');
 // 秒数は1秒刻みの選択(1〜999秒)。初期値は30秒
@@ -321,14 +343,15 @@ function tick(t){if(!auto)return;const dt=Math.min((t-lastT)/1000,.1);lastT=t;
     listEl.style.transform=`translate3d(0,${(base-pos).toFixed(2)}px,0)`;}
   lastY=scrollY;requestAnimationFrame(tick);}
 au.onclick=()=>{auto=!auto;if(!auto)listEl.style.transform='';au.textContent=auto?'■':'▶';au.classList.toggle('pri',!auto);
-  if(auto){cool=0;pos=Math.max(0,scrollY);lastY=scrollY;lastT=performance.now();requestAnimationFrame(tick);}};
+  if(auto){cool=0;pos=Math.max(0,scrollY);lastY=scrollY;lastT=performance.now();requestAnimationFrame(tick);}
+  syncLock();};
 addEventListener('touchstart',()=>{hold=true;},{passive:true});
 addEventListener('touchend',()=>{hold=false;},{passive:true});
 addEventListener('touchcancel',()=>{hold=false;},{passive:true});
 addEventListener('wheel',()=>{pos=Math.max(0,scrollY);cool=performance.now()+400;},{passive:true});
 {const u=store.get('u');if(u&&SCH[u])setU(u);} // 前回のU面の色
 addEventListener('scroll',pump,{passive:true});
-document.getElementById('list').innerHTML='<div style="padding:28px 12px;text-align:center;color:var(--sub);font-size:.9rem">スクランブルを準備中…(初回は数秒かかります)</div>';
+document.getElementById('list').innerHTML='<div style="padding:28px 12px;text-align:center;color:var(--sub);font-size:.9rem">スクランブルを生成しています…</div>';
 startRS(()=>{render();fit();pump();au.click();});
 </script>
 </body>
