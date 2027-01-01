@@ -16,8 +16,9 @@ main{max-width:640px;margin:0 auto;padding:0 8px 16px;box-sizing:border-box}
 .bar{gap:5px}.bar button{padding:6px 6px;font-size:.75rem;white-space:nowrap;flex:none}
 #auto{width:2.4em;padding:6px 0;text-align:center}
 #uc{display:flex;align-items:center;gap:4px}#uc i{width:14px;height:14px;border-radius:3px;border:1px solid #111;display:inline-block}
-.pop{position:absolute;right:0;top:100%;margin-top:2px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;gap:8px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.pop{flex-wrap:wrap;justify-content:center;position:absolute;right:0;top:100%;margin-top:2px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;gap:8px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .pop[hidden]{display:none}
+.pop .ver{flex-basis:100%;text-align:center;font-size:11px;line-height:1.2;color:var(--sub);margin-top:2px}
 .bar .pop button{width:32px;height:32px;padding:0;border-radius:50%;border:2px solid #111}
 .bar .pop button.sel{outline:3px solid var(--accent);outline-offset:1px}
 .sp{flex:1}.sec{display:flex;align-items:center;gap:3px;font-size:.75rem;color:var(--sub);white-space:nowrap;flex:none}
@@ -39,10 +40,11 @@ button.pri{background:var(--accent);color:var(--accent-t);border-color:var(--acc
 .card.timing{outline:2px solid var(--accent);outline-offset:-2px}.card.armed{outline:2px dashed var(--accent);outline-offset:-2px}
 .scr{position:relative;flex:1;min-width:0;padding:6px 10px 22px 10px;display:flex;align-items:center;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:var(--fs,13px);font-weight:700;line-height:1.25;word-spacing:-.15em}
 .scr b{font-weight:700}.scr i{font-style:normal;color:inherit}
-.scene{display:flex;overscroll-behavior:contain;-webkit-touch-callout:none;flex:none;width:var(--sw,var(--rh));border-right:1px solid var(--line);height:auto;perspective:600px;align-items:center;justify-content:center;user-select:none}
+.scene{display:flex;overscroll-behavior:contain;-webkit-touch-callout:none;flex:none;will-change:transform;transform:translateZ(0);-webkit-backface-visibility:hidden;backface-visibility:hidden;width:var(--sw,var(--rh));border-right:1px solid var(--line);height:auto;perspective:600px;align-items:center;justify-content:center;user-select:none}
 #dir{width:2.2em;padding:6px 0;text-align:center;font-weight:700}
 .cube{position:relative;width:0;height:0;transform-style:preserve-3d}
 .st{position:absolute;width:34px;height:34px;left:-17px;top:-17px;box-sizing:border-box;border:2px solid #111;border-radius:5px;backface-visibility:hidden}
+#start{display:none;position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 90px);transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;font-size:14px;font-weight:700;padding:10px 16px;border-radius:12px;z-index:20;pointer-events:none;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -229,7 +231,8 @@ function setU(k){store.set('u',k);COL=sch(k);ucsw.style.background=C[k];pop.hidd
   [...pop.children].forEach(b=>b.classList.toggle('sel',b.dataset.k===k));
   [...built].forEach(c=>{unmount(c);mount(c);});}
 'WYGBRO'.split('').forEach(k=>{const b=document.createElement('button');b.dataset.k=k;b.style.background=C[k];b.setAttribute('aria-label',k+'面を上にする');b.onclick=e=>{e.stopPropagation();setU(k);};pop.appendChild(b);});
-document.getElementById('uc').onclick=e=>{e.stopPropagation();pop.hidden=!pop.hidden;};
+const verEl=document.createElement('div');verEl.className='ver';pop.appendChild(verEl);
+document.getElementById('uc').onclick=e=>{e.stopPropagation();verEl.textContent=VERSION+' ・ 生成: '+(worker?'Worker':'画面内');pop.hidden=!pop.hidden;};
 // 画面のどこをタップしても、自動スクロールの再生/停止を切り替える(スクランブルの文字はコピーと同時に切り替わる)
 // iPhoneでは、押せない部分の click が届かないことがあるため、pointerdown/pointerup でタップを判定する
 // 10px以上動かした場合(スクロール・3Dのドラッグ)や、長く押した場合は、タップとして扱わない
@@ -340,19 +343,30 @@ function tick(t){if(!auto)return;const dt=Math.min((t-lastT)/1000,.1);lastT=t;
   if(ext||t<cool){pos=Math.max(0,scrollY);listEl.style.transform='translate3d(0,0,0)';}
   else{const sec=secVal;pos=Math.max(0,pos+dir*stepPx/sec*dt);const base=Math.floor(pos);
     if(base!==Math.round(scrollY))scrollTo(0,base);
-    listEl.style.transform=`translate3d(0,${(base-pos).toFixed(2)}px,0)`;}
+    const dpr=window.devicePixelRatio||1;listEl.style.transform=`translate3d(0,${(Math.round((base-pos)*dpr)/dpr).toFixed(3)}px,0)`;} // 画素の格子に合わせる(3Dのちらつき対策)
   lastY=scrollY;requestAnimationFrame(tick);}
 au.onclick=()=>{auto=!auto;if(!auto)listEl.style.transform='';au.textContent=auto?'■':'▶';au.classList.toggle('pri',!auto);
   if(auto){cool=0;pos=Math.max(0,scrollY);lastY=scrollY;lastT=performance.now();requestAnimationFrame(tick);}
-  syncLock();};
+  startTip.style.display='none';syncLock();};
 addEventListener('touchstart',()=>{hold=true;},{passive:true});
 addEventListener('touchend',()=>{hold=false;},{passive:true});
 addEventListener('touchcancel',()=>{hold=false;},{passive:true});
 addEventListener('wheel',()=>{pos=Math.max(0,scrollY);cool=performance.now()+400;},{passive:true});
 {const u=store.get('u');if(u&&SCH[u])setU(u);} // 前回のU面の色
+// ===== バージョン(通番) =====
+// ページを更新するたびに、1つ増やす。「U」のボタンで開く色のメニューの一番下に、小さく表示する(普段は見えない)
+const VERSION='v3';
 addEventListener('scroll',pump,{passive:true});
 document.getElementById('list').innerHTML='<div style="padding:28px 12px;text-align:center;color:var(--sub);font-size:.9rem">スクランブルを生成しています…</div>';
-startRS(()=>{render();fit();pump();au.click();});
+// 起動時の自動スクロール: 画面を点けたままにする許可が取れる端末は、そのまま開始する。
+// 許可に「ユーザーの操作」が必要な端末(iPhoneなど)では、1回タップしてもらってから開始する(開始前の無操作で、画面が消えるのを防ぐ)
+const startTip=document.createElement('div');startTip.id='start';startTip.textContent='タップして開始';document.body.appendChild(startTip);
+async function bootAuto(){
+  if(!navigator.wakeLock){au.click();return;}
+  try{const l=await navigator.wakeLock.request('screen');await l.release();au.click();}
+  catch(e){startTip.style.display='block';}
+}
+startRS(()=>{render();fit();pump();bootAuto();});
 </script>
 </body>
 </html>
